@@ -277,6 +277,10 @@ function Data() {
     await saveFile('life-os-tasks.csv', toCsv(rows, Object.keys(rows[0] ?? { title: '' })), 'text/csv');
     const logs = [...s.habitLogs.values()].map((l) => ({ date: l.date, habit: s.habits.find((h) => h.id === l.habitId)?.name ?? '', status: l.status, count: l.count }));
     await saveFile('life-os-habit-log.csv', toCsv(logs, ['date', 'habit', 'status', 'count']), 'text/csv');
+    if (s.financeMonths.length) {
+      const fin = s.financeMonths.map((m) => ({ month: m.id, income: m.income, spending: m.spending, ...Object.fromEntries(s.budgets.map((b) => [`spent: ${b.name}`, m.byCategory[b.id] ?? ''])), ...Object.fromEntries(s.accounts.map((a) => [`balance: ${a.name}`, m.balances[a.id] ?? ''])), note: m.note }));
+      await saveFile('life-os-finances.csv', toCsv(fin, Object.keys(fin[0])), 'text/csv');
+    }
   };
   return (
     <Panel title="Your data" subtitle={s.settings.lastBackupAt ? `Last backup ${new Date(s.settings.lastBackupAt).toLocaleDateString('en-GB')}` : 'No backup yet: export one regularly'}>
@@ -285,7 +289,7 @@ function Data() {
           <Download size={14} /> Full backup (JSON)
         </Button>
         <Button size="sm" variant="secondary" onClick={exportCsv}>
-          <Download size={14} /> Tasks & habits (CSV)
+          <Download size={14} /> Tasks, habits & finances (CSV)
         </Button>
         <Button size="sm" variant="secondary" onClick={() => saveFile('life-os-schedule.ics', buildIcs(s), 'text/calendar')}>
           <Download size={14} /> Calendar (.ics)

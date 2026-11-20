@@ -398,3 +398,76 @@ describe('assistant architecture', () => {
     expect(activeProvider(defaultSettings().ai)).toBeNull();
   });
 });
+
+describe('finances', () => {
+  async function setup() {
+    await A.setupFinance({ accounts: [{ name: 'Current', kind: 'cash' }, { name: 'Savings', kind: 'savings' }, { name: 'Card', kind: 'debt' }], budgets: [{ name: 'Groceries', limit: 300 }, { name: 'Eating out', limit: 100 }] });
+    const s = await snap();
+    const acc = (n: string) => s.accounts.find((a) => a.name === n)!.id;
+    const bud = (n: string) => s.budgets.find((b) => b.name === n)!.id;
+    return { acc, bud };
+  }
+
+  it('summarises a check-in: savings rate, net worth with debt, budgets', async () => {
+    const { acc, bud } = await setup();
+    await A.saveFinanceMonth('2026-10', { income: 3000, spending: null, byCategory: { [bud('Groceries')]: 280, [bud('Eating out')]: 150 }, balances: { [acc('Current')]: 1200, [acc('Savings')]: 5000, [acc('Card')]: 400 }, note: '' });
+    await A.saveFinanceMonth('2026-11', { income: 3000, spending: 2200, byCategory: {}, balances: { [acc('Current')]: 1000, [acc('Savings')]: 5800 }, note: '' });
+    const s = await snap();
+    const { monthSummary, budgetLines } = await import('@/lib/finance');
+    const oct = monthSummary(s, '2026-10')!;
+    expect(oct.spending).toBe(430); // blank total → sum of categories
+    expect(oct.savingsRate).toBeCloseTo((3000 - 430) / 3000);
+    expect(oct.netWorth).toBe(1200 + 5000 - 400);
+    const nov = monthSummary(s, '2026-11')!;
+    // The card balance was left blank in November: it's not counted as zero.
+    expect(nov.balanceCount).toBe(2);
+    expect(nov.netWorth).toBe(6800);
+    const lines = budgetLines(s, oct.month);
+    expect(lines.find((l) => l.name === 'Eating out')!.over).toBe(true);
+    expect(lines.find((l) => l.name === 'Groceries')!.over).toBe(false);
+  });
+
+  it('feeds linked goals, ticks the finance habit and rejects bad input', async () => {
+    const { acc } = await setup();
+    const goal = await goalByTitle('Build £20,000 in savings');
+    await A.saveAccount({ name: 'Savings', kind: 'savings', goalId: goal.id, id: acc('Savings') });
+    const habitId = await A.saveHabit({ name: 'Review finances', description: '', categoryId: 'finance', goalId: null, frequency: { type: 'weekly', days: [], timesPerWeek: 1, everyDays: 1 }, target: 1, unit: '', timeOfDay: 'anytime', preferredTime: null, difficulty: 'easy', minimumVersion: '', xpOverride: null });
+    await A.updateSettings({ finance: { habitId, targetSavingsRate: 0.2 } });
+    await A.saveFinanceMonth('2026-10', { income: 2500, spending: 2000, byCategory: {}, balances: { [acc('Savings')]: 6000 }, note: '' });
+    let s = await snap();
+    expect(s.goalById.get(goal.id)!.currentValue).toBe(6000);
+    expect(s.goalUpdates.find((u) => u.goalId === goal.id)!.date).toBe('2026-10-31');
+    expect(s.habitLogs.get(`${habitId}:2026-11-18`)!.status).toBe('done');
+    // A newer value isn't overwritten by an older month's check-in.
+    await A.recordGoalValue(goal.id, 7000);
+    await A.saveFinanceMonth('2026-09', { income: 2500, spending: 2400, byCategory: {}, balances: { [acc('Savings')]: 5500 }, note: '' });
+    s = await snap();
+    expect(s.goalById.get(goal.id)!.currentValue).toBe(7000);
+    await expect(A.saveFinanceMonth('2026-12', { income: 1, spending: 1, byCategory: {}, balances: {}, note: '' })).rejects.toThrow(/future/);
+    await expect(A.saveFinanceMonth('2026-11', { income: NaN, spending: 1, byCategory: {}, balances: {}, note: '' })).rejects.toThrow(/income/);
+    await expect(A.saveFinanceMonth('2026-11', { income: 100, spending: null, byCategory: {}, balances: {}, note: '' })).rejects.toThrow(/spending/);
+  });
+
+  it('flags the due check-in and includes finances in the assistant brief', async () => {
+    const { acc } = await setup();
+    day('2026-12-03');
+    let s = await snap();
+    const { dueMonth } = await import('@/lib/finance');
+    expect(dueMonth(s)).toBe('2026-11');
+    await A.saveFinanceMonth('2026-11', { income: 3000, spending: 2500, byCategory: {}, balances: { [acc('Savings')]: 100 }, note: '' });
+    s = await snap();
+    expect(dueMonth(s)).toBeNull();
+    expect(buildContext(s)).toContain('## Finances');
+  });
+
+  it('backs up and restores finance data', async () => {
+    const { acc } = await setup();
+    await A.saveFinanceMonth('2026-11', { income: 3000, spending: 2500, byCategory: {}, balances: { [acc('Current')]: 900 }, note: 'x' });
+    const json = await buildBackup();
+    await wipeEverything();
+    await restoreBackup(json);
+    const s = await snap();
+    expect(s.financeMonths).toHaveLength(1);
+    expect(s.accounts).toHaveLength(3);
+  });
+});

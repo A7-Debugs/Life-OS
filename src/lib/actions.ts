@@ -1,13 +1,16 @@
 import { db } from './db';
-import { addDays, logicalDate, toMinutes } from './dates';
+import { addDays, logicalDate, monthKey, toMinutes } from './dates';
 import { CATEGORY_COLORS, ensureBase, GOAL_TEMPLATE_BY_ID, HABIT_TEMPLATE_BY_ID } from './defaults';
+import { categoryTotal, monthEnd } from './finance';
 import { canLogHabit, logKey } from './habits';
 import { HORIZON_RANK } from './goals';
 import { MAX_MITS, nextOccurrence } from './tasks';
 import { reconcile } from './sync';
 import { newId } from './id';
 import type {
+  Account,
   ActiveTimer,
+  BudgetCategory,
   CalEvent,
   Category,
   DateStr,
@@ -252,17 +255,21 @@ export async function saveGoal(d: GoalDraft): Promise<string> {
 }
 
 /** Records a new measured value for a numeric/hybrid goal. The history drives the progress charts. */
-export async function recordGoalValue(goalId: string, value: number, note = '') {
+export async function recordGoalValue(goalId: string, value: number, note = '', date?: DateStr) {
   if (!Number.isFinite(value)) fail('Enter a number.');
-  const t = await today();
-  await db.transaction('rw', db.goals, db.goalUpdates, async () => {
-    await db.goals.update(goalId, { currentValue: value });
-    // One value per day: a second update on the same day replaces the first.
-    const same = (await db.goalUpdates.where('goalId').equals(goalId).toArray()).filter((u) => u.date === t);
-    if (same.length) await db.goalUpdates.bulkDelete(same.map((u) => u.id));
-    await db.goalUpdates.add({ id: newId(), goalId, date: t, value, note: clean(note, 300), ts: ts() });
-  });
+  await writeGoalValue(goalId, value, note, date ?? (await today()));
   return sync();
+}
+
+/** Stores a dated value; the goal's current value follows the most recent date. One value per day. */
+async function writeGoalValue(goalId: string, value: number, note: string, date: DateStr) {
+  await db.transaction('rw', db.goals, db.goalUpdates, async () => {
+    const all = await db.goalUpdates.where('goalId').equals(goalId).toArray();
+    const same = all.filter((u) => u.date === date);
+    if (same.length) await db.goalUpdates.bulkDelete(same.map((u) => u.id));
+    await db.goalUpdates.add({ id: newId(), goalId, date, value, note: clean(note, 300), ts: ts() });
+    if (!all.some((u) => u.date > date)) await db.goals.update(goalId, { currentValue: value });
+  });
 }
 
 export async function setGoalStatus(goalId: string, status: Goal['status']) {
@@ -760,4 +767,133 @@ export async function addAiMessage(threadId: string, role: 'user' | 'assistant',
 
 export async function clearAiThread(threadId: string) {
   await db.aiMessages.where('threadId').equals(threadId).delete();
+}
+
+// ───────────────────────────── Finance (monthly check-in) ─────────────────────────────
+
+/** First-time setup: starter accounts and budget categories, and the habit ticked by check-ins. */
+export async function setupFinance(x: { accounts: { name: string; kind: Account['kind'] }[]; budgets: { name: string; limit: number | null }[] }) {
+  await db.transaction('rw', [db.accounts, db.budgets, db.settings, db.habits], async () => {
+    let o = await db.accounts.count();
+    for (const a of x.accounts) if (a.name.trim()) await db.accounts.add({ id: newId(), name: clean(a.name, 60), kind: a.kind, goalId: null, order: o++, archived: false, createdAt: ts() });
+    let b = await db.budgets.count();
+    for (const c of x.budgets) if (c.name.trim()) await db.budgets.add({ id: newId(), name: clean(c.name, 60), limit: c.limit && c.limit > 0 ? Math.round(c.limit) : null, order: b++, archived: false });
+    const st = (await db.settings.get('settings'))!;
+    if (!st.finance?.habitId) {
+      const h = (await db.habits.toArray()).find((x) => x.active && /review finances|money check|review (my )?money/i.test(x.name));
+      if (h) await db.settings.put({ ...st, finance: { ...st.finance, habitId: h.id } });
+    }
+  });
+}
+
+export async function saveAccount(a: Omit<Account, 'id' | 'order' | 'createdAt' | 'archived'> & { id?: string; archived?: boolean }) {
+  const name = clean(a.name, 60);
+  if (!name) fail('Name the account.');
+  if (a.goalId) {
+    const g = await db.goals.get(a.goalId);
+    if (!g || !(g.measurement === 'numeric' || g.measurement === 'hybrid')) fail('Link the account to a goal measured by a number.');
+  }
+  if (a.id) {
+    await db.accounts.update(a.id, { name, kind: a.kind, goalId: a.goalId, archived: a.archived ?? false });
+    return a.id;
+  }
+  const id = newId();
+  await db.accounts.add({ id, name, kind: a.kind, goalId: a.goalId, order: await db.accounts.count(), archived: false, createdAt: ts() });
+  return id;
+}
+
+/** Deletes an account and its balance history from every check-in. */
+export async function deleteAccount(id: string) {
+  await db.transaction('rw', db.accounts, db.financeMonths, async () => {
+    await db.accounts.delete(id);
+    for (const m of await db.financeMonths.toArray()) {
+      if (m.balances[id] === undefined) continue;
+      const balances = { ...m.balances };
+      delete balances[id];
+      await db.financeMonths.put({ ...m, balances });
+    }
+  });
+}
+
+export async function saveBudget(b: Omit<BudgetCategory, 'id' | 'order' | 'archived'> & { id?: string; archived?: boolean }) {
+  const name = clean(b.name, 60);
+  if (!name) fail('Name the category.');
+  const limit = b.limit === null || !Number.isFinite(b.limit) || b.limit <= 0 ? null : Math.round(b.limit * 100) / 100;
+  if (b.id) {
+    await db.budgets.update(b.id, { name, limit, archived: b.archived ?? false });
+    return b.id;
+  }
+  const id = newId();
+  await db.budgets.add({ id, name, limit, order: await db.budgets.count(), archived: false });
+  return id;
+}
+
+export async function deleteBudget(id: string) {
+  await db.transaction('rw', db.budgets, db.financeMonths, async () => {
+    await db.budgets.delete(id);
+    for (const m of await db.financeMonths.toArray()) {
+      if (m.byCategory[id] === undefined) continue;
+      const byCategory = { ...m.byCategory };
+      delete byCategory[id];
+      await db.financeMonths.put({ ...m, byCategory });
+    }
+  });
+}
+
+const money = (v: unknown) => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+};
+
+/**
+ * Saves the monthly check-in. Spending can be entered as a total, or left empty to use the sum of the
+ * category breakdown. Account balances linked to numeric goals update those goals (dated to the month end,
+ * or today for the current month), and the configured finance habit is ticked for today.
+ */
+export async function saveFinanceMonth(key: string, x: { income: number; spending: number | null; byCategory: Record<string, number>; balances: Record<string, number>; note: string }) {
+  if (!/^\d{4}-\d{2}$/.test(key)) fail('Pick a month.');
+  const t = await today();
+  if (key > monthKey(t)) fail("You can't check in for a future month.");
+  const byCategory: Record<string, number> = {};
+  for (const [k, v] of Object.entries(x.byCategory)) {
+    const n = money(v);
+    if (Number.isNaN(n)) continue;
+    if (n < 0) fail('Spending amounts cannot be negative.');
+    byCategory[k] = n;
+  }
+  const balances: Record<string, number> = {};
+  for (const [k, v] of Object.entries(x.balances)) {
+    const n = money(v);
+    if (!Number.isNaN(n)) balances[k] = n;
+  }
+  const income = money(x.income);
+  if (Number.isNaN(income) || income < 0) fail('Enter your income for the month (0 if none).');
+  let spending = x.spending === null ? categoryTotal({ byCategory }) : money(x.spending);
+  if (spending === null) fail('Enter total spending, or fill in the categories.');
+  if (Number.isNaN(spending) || spending < 0) fail('Spending cannot be negative.');
+  spending = Math.round(spending * 100) / 100;
+  await db.financeMonths.put({ id: key, income, spending, byCategory, balances, note: clean(x.note, 1000), updatedAt: ts() });
+
+  // Feed linked goals.
+  const date = monthEnd(key) < t ? monthEnd(key) : t;
+  for (const a of await db.accounts.toArray()) {
+    if (!a.goalId || balances[a.id] === undefined) continue;
+    const g = await db.goals.get(a.goalId);
+    if (!g || g.status === 'archived') continue;
+    await writeGoalValue(g.id, a.kind === 'debt' ? Math.abs(balances[a.id]) : balances[a.id], `From ${a.name} (monthly check-in)`, date);
+  }
+  // Tick the finance review habit for today.
+  const st = (await db.settings.get('settings'))!;
+  const h = st.finance?.habitId ? await db.habits.get(st.finance.habitId) : undefined;
+  if (h && h.active) {
+    const id = `${h.id}:${t}`;
+    const prev = await db.habitLogs.get(id);
+    if (!prev || prev.status !== 'done') await db.habitLogs.put({ id, habitId: h.id, date: t, status: 'done', count: h.target, note: 'Monthly finance check-in', ts: ts() });
+  }
+  return sync();
+}
+
+export async function deleteFinanceMonth(key: string) {
+  await db.financeMonths.delete(key);
+  return sync(true);
 }

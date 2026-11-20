@@ -19,6 +19,7 @@ import { HabitRow, TaskRow } from '@/components/rows';
 import { TaskEditor } from '@/components/editors/TaskEditor';
 import { GoalEditor } from '@/components/editors/GoalEditor';
 import { Badge } from '@/components/ui/Badge';
+import { dueMonth, gbp, monthLabel, monthSummaries } from '@/lib/finance';
 
 function greeting() {
   const h = new Date().getHours();
@@ -38,6 +39,7 @@ export default function Dashboard() {
     schedule: () => (advanced ? <TodaySchedule key="schedule" /> : null),
     week: () => (advanced ? <WeekOverview key="week" ledger={ledger} /> : null),
     insights: () => (advanced ? <Insights key="insights" /> : null),
+    finance: () => <FinanceCard key="finance" />,
   };
   const dateLabel = new Date(`${s.today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
@@ -349,6 +351,39 @@ function Insights() {
             View
           </Link>
         </div>
+      )}
+    </Panel>
+  );
+}
+
+function FinanceCard() {
+  const { s } = useStore();
+  const all = monthSummaries(s);
+  const last = all.at(-1);
+  const due = dueMonth(s);
+  if (!s.accounts.length && !s.budgets.length) {
+    return (
+      <Panel title="Finances" to="/finance" toLabel="Set up">
+        <p className="text-[13px] text-fg-3">A two-minute monthly check-in gives you net worth, savings rate and budgets. <Link to="/finance" className="text-accent">Set it up</Link></p>
+      </Panel>
+    );
+  }
+  return (
+    <Panel title="Finances" subtitle={last ? `Last check-in: ${monthLabel(last.key, true)}` : 'No check-ins yet'} to="/finance" toLabel="Open">
+      {due && (
+        <Link to="/finance" className="mb-3 flex items-center justify-between rounded-lg border border-accent/40 px-3 py-2 text-[13px] hover:bg-surface-2">
+          <span>{monthLabel(due, true)} check-in is due</span>
+          <ArrowUpRight size={15} className="text-fg-3" />
+        </Link>
+      )}
+      {last ? (
+        <div className="grid grid-cols-3 gap-4">
+          <Stat label="Net worth" value={gbp(last.netWorth)} sub={last.netWorthChange === null ? undefined : `${gbp(last.netWorthChange, { sign: true })} vs prev.`} />
+          <Stat label="Saved" value={gbp(last.surplus)} sub={`of ${gbp(last.income)} income`} tone={last.surplus < 0 ? 'danger' : undefined} />
+          <Stat label="Savings rate" value={pct(last.savingsRate)} sub={`target ${Math.round(s.settings.finance.targetSavingsRate * 100)}%`} tone={last.savingsRate !== null && last.savingsRate >= s.settings.finance.targetSavingsRate ? 'success' : undefined} />
+        </div>
+      ) : (
+        <NoData>Do your first check-in to see your numbers.</NoData>
       )}
     </Panel>
   );

@@ -49,7 +49,7 @@ export interface XpConfig {
   dailyFocusCap: number;
 }
 
-export type DashboardCard = 'overview' | 'priorities' | 'habits' | 'goals' | 'week' | 'insights' | 'schedule';
+export type DashboardCard = 'overview' | 'priorities' | 'habits' | 'goals' | 'week' | 'insights' | 'schedule' | 'finance';
 
 export interface LockConfig {
   enabled: boolean;
@@ -84,7 +84,15 @@ export interface Settings {
   workdayEnd: TimeStr;
   lock: LockConfig;
   ai: AiConfig;
+  finance: FinanceSettings;
   lastBackupAt: number | null;
+}
+
+export interface FinanceSettings {
+  /** Habit that is ticked automatically when a monthly check-in is saved. */
+  habitId: string | null;
+  /** Target savings rate (0..1) used for insights. */
+  targetSavingsRate: number;
 }
 
 // ───────────────────────────── Categories ─────────────────────────────
@@ -374,4 +382,43 @@ export interface AiMessage {
   ts: number;
   /** Set when the request failed; the message is shown with the error rather than as advice. */
   error: string | null;
+}
+
+// ───────────────────────────── Finance (monthly check-in) ─────────────────────────────
+
+export type AccountKind = 'cash' | 'savings' | 'investment' | 'pension' | 'property' | 'debt' | 'other';
+
+export interface Account {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  /** A numeric goal this balance feeds (e.g. savings target, debt remaining). */
+  goalId: string | null;
+  order: number;
+  archived: boolean;
+  createdAt: number;
+}
+
+export interface BudgetCategory {
+  id: string;
+  name: string;
+  /** Monthly limit; null = tracked without a limit. */
+  limit: number | null;
+  order: number;
+  archived: boolean;
+}
+
+/** One check-in per calendar month. */
+export interface FinanceMonth {
+  /** 'YYYY-MM' */
+  id: string;
+  income: number;
+  /** Total spending for the month. */
+  spending: number;
+  /** Optional breakdown by budget category. */
+  byCategory: Record<string, number>;
+  /** Account balances at the end of the month (or on the check-in date). */
+  balances: Record<string, number>;
+  note: string;
+  updatedAt: number;
 }

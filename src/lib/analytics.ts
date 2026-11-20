@@ -5,6 +5,7 @@ import { dayHabitTotals, habitStats, isWeeklyHabit, overallConsistency } from '.
 import { effortVsOutcome, goalPace, goalProgress, HORIZON_RANK, liveGoals } from './goals';
 import { mitsFor, taskDay, todaysTasks } from './tasks';
 import { xpBetween, type XpEntry } from './progression';
+import { budgetLines, gbp, monthLabel, monthSummaries } from './finance';
 
 const pct = (a: number, b: number) => (b > 0 ? a / b : null);
 
@@ -254,6 +255,20 @@ export function insights(s: Snapshot): Insight[] {
   if (behind.length) {
     const x = behind[0];
     out.push({ id: `behind-${x.g.id}`, kind: 'warning', title: `${x.g.title}: ${x.p.label.toLowerCase()}`, detail: behind.length > 1 ? `${behind.length} goals are well behind their timeline. Re-plan the next milestone or move the target date.` : 'Re-plan the next milestone, add a weekly action, or set a realistic target date.', link: `/goals/${x.g.id}` });
+  }
+
+  // Finances: overspent budgets and a falling savings rate in the latest check-in
+  const fin = monthSummaries(s);
+  const lastFin = fin.at(-1);
+  if (lastFin) {
+    const over = budgetLines(s, lastFin.month).filter((l) => l.over);
+    if (over.length) out.push({ id: 'over-budget', kind: 'warning', title: `Over budget in ${monthLabel(lastFin.key, true)}`, detail: over.map((l) => `${l.name} ${gbp(l.spent!)} of ${gbp(l.limit!)}`).join(' · '), link: '/finance' });
+    const prevFin = fin.at(-2);
+    if (prevFin && lastFin.savingsRate !== null && prevFin.savingsRate !== null && lastFin.savingsRate < prevFin.savingsRate - 0.05) {
+      out.push({ id: 'savings-rate', kind: 'warning', title: 'Savings rate fell', detail: `${Math.round(lastFin.savingsRate * 100)}% in ${monthLabel(lastFin.key, true)}, down from ${Math.round(prevFin.savingsRate * 100)}% the month before.`, link: '/finance' });
+    } else if (lastFin.savingsRate !== null && lastFin.savingsRate >= s.settings.finance.targetSavingsRate && fin.length >= 2) {
+      out.push({ id: 'savings-rate-ok', kind: 'positive', title: `Saved ${Math.round(lastFin.savingsRate * 100)}% of income`, detail: `At or above your ${Math.round(s.settings.finance.targetSavingsRate * 100)}% target in ${monthLabel(lastFin.key, true)}.`, link: '/finance' });
+    }
   }
 
   // Workload: estimated work due in the next 7 days vs. focus you actually manage

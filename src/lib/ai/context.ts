@@ -6,6 +6,7 @@ import { insights, periodMetrics, workload } from '../analytics';
 import { agendaFor, conflictsFor } from '../schedule';
 import { filterTasks, quadrant, sortByScore } from '../tasks';
 import { levelInfo, xpLedger } from '../progression';
+import { budgetLines, gbp, monthLabel, monthSummaries } from '../finance';
 
 /**
  * Builds the factual brief the assistant reasons over. Everything is computed from the user's own
@@ -66,6 +67,15 @@ export function buildContext(s: Snapshot): string {
   for (const x of j.slice(0, 5)) {
     const bits = [x.challenges && `challenges: ${x.challenges}`, x.lessons && `lessons: ${x.lessons}`].filter(Boolean).join('; ');
     if (bits) p(`- Journal ${x.date}: ${bits.slice(0, 300)}`);
+  }
+
+  const fin = monthSummaries(s).slice(-3);
+  if (fin.length) {
+    p('\n## Finances (monthly check-ins, most recent last)');
+    for (const m of fin) p(`- ${monthLabel(m.key, true)}: income ${gbp(m.income)}, spending ${gbp(m.spending)}, saved ${gbp(m.surplus)} (savings rate ${pc(m.savingsRate)}), net worth ${gbp(m.netWorth)}${m.netWorthChange !== null ? ` (${gbp(m.netWorthChange, { sign: true })})` : ''}.`);
+    const over = budgetLines(s, fin.at(-1)!.month).filter((l) => l.over);
+    if (over.length) p(`- Over budget last check-in: ${over.map((l) => `${l.name} ${gbp(l.spent!)} vs ${gbp(l.limit!)}`).join('; ')}.`);
+    p(`- Target savings rate: ${Math.round(s.settings.finance.targetSavingsRate * 100)}%.`);
   }
 
   p('\n## 4. Open work');

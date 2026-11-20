@@ -241,6 +241,25 @@ await step('personal development: add a book and write a journal entry', async (
   await noOverflow('development');
 });
 
+await step('finances: set up, monthly check-in, budgets and net worth', async () => {
+  await go('/finance');
+  await page.getByRole('button', { name: 'Start tracking' }).click();
+  await page.getByRole('button', { name: 'Do your first check-in' }).click();
+  const dlg = page.getByRole('dialog');
+  await dlg.getByLabel('Income (£)').fill('3200');
+  await dlg.getByLabel('Groceries').fill('260');
+  await dlg.getByLabel('Eating out').fill('140');
+  await dlg.getByLabel(/^Housing/).fill('1100');
+  await dlg.locator('label').filter({ hasText: 'Current account' }).locator('input').fill('1500');
+  await dlg.locator('label').filter({ hasText: 'Savings' }).locator('input').fill('5000');
+  await page.getByRole('button', { name: 'Save check-in' }).click();
+  await page.getByText('Net worth').first().waitFor();
+  await page.getByText('£6,500').first().waitFor();
+  await page.getByText('Where the money went').waitFor();
+  await noOverflow('finance');
+  await shot('16-finance');
+});
+
 await step('assistant is honest when not connected and shows its data brief', async () => {
   await go('/assistant');
   await page.getByText("The assistant isn't connected").waitFor();

@@ -2,9 +2,12 @@ import Dexie, { type EntityTable } from 'dexie';
 import type {
   AchievementRecord,
   ActiveTimer,
+  Account,
   AiMessage,
+  BudgetCategory,
   CalEvent,
   Category,
+  FinanceMonth,
   FocusSession,
   Goal,
   GoalUpdate,
@@ -41,6 +44,9 @@ export class LifeOsDB extends Dexie {
   weeklyReviews!: EntityTable<WeeklyReview, 'id'>;
   achievements!: EntityTable<AchievementRecord, 'id'>;
   aiMessages!: EntityTable<AiMessage, 'id'>;
+  accounts!: EntityTable<Account, 'id'>;
+  budgets!: EntityTable<BudgetCategory, 'id'>;
+  financeMonths!: EntityTable<FinanceMonth, 'id'>;
 
   constructor(name = 'life-os') {
     super(name);
@@ -63,6 +69,8 @@ export class LifeOsDB extends Dexie {
       achievements: 'id',
       aiMessages: 'id, threadId, ts',
     });
+    // v2: monthly finance check-in.
+    this.version(2).stores({ accounts: 'id, order', budgets: 'id, order', financeMonths: 'id' });
   }
 }
 
@@ -86,6 +94,9 @@ export const ALL_TABLES = [
   'weeklyReviews',
   'achievements',
   'aiMessages',
+  'accounts',
+  'budgets',
+  'financeMonths',
 ] as const;
 export type TableName = (typeof ALL_TABLES)[number];
 

@@ -40,6 +40,7 @@ export const DASHBOARD_CARDS: { id: DashboardCard; label: string; advanced: bool
   { id: 'schedule', label: "Today's schedule", advanced: true },
   { id: 'week', label: 'Weekly overview', advanced: true },
   { id: 'insights', label: 'Performance insights', advanced: true },
+  { id: 'finance', label: 'Finances', advanced: false },
 ];
 
 export function defaultSettings(): Settings {
@@ -50,7 +51,7 @@ export function defaultSettings(): Settings {
     dailyFocusTargetMin: 90,
     xp: { ...DEFAULT_XP },
     levelPace: 1,
-    dashboard: { overview: true, priorities: true, habits: true, goals: true, schedule: true, week: true, insights: true },
+    dashboard: { overview: true, priorities: true, habits: true, goals: true, schedule: true, week: true, insights: true, finance: true },
     dashboardOrder: DASHBOARD_CARDS.map((c) => c.id),
     reduceMotion: false,
     haptics: true,
@@ -59,6 +60,7 @@ export function defaultSettings(): Settings {
     workdayEnd: '17:30',
     lock: { enabled: false, salt: '', hash: '', timeoutMin: 5 },
     ai: { provider: 'none', apiKey: '', model: 'claude-opus-5-5' },
+    finance: { habitId: null, targetSavingsRate: 0.2 },
     lastBackupAt: null,
   };
 }
@@ -76,7 +78,7 @@ export async function ensureBase(db: LifeOsDB, today: DateStr) {
     else {
       // Forward-compatible: fill any settings keys added in later versions.
       const d = defaultSettings();
-      const merged = { ...d, ...s, xp: { ...d.xp, ...s.xp }, dashboard: { ...d.dashboard, ...s.dashboard }, lock: { ...d.lock, ...s.lock }, ai: { ...d.ai, ...s.ai } };
+      const merged = { ...d, ...s, xp: { ...d.xp, ...s.xp }, dashboard: { ...d.dashboard, ...s.dashboard }, lock: { ...d.lock, ...s.lock }, ai: { ...d.ai, ...s.ai }, finance: { ...d.finance, ...(s.finance ?? {}) } };
       const order = [...s.dashboardOrder.filter((c) => c in d.dashboard), ...d.dashboardOrder.filter((c) => !s.dashboardOrder.includes(c))];
       merged.dashboardOrder = order;
       if (JSON.stringify(merged) !== JSON.stringify(s)) await db.settings.put(merged);
@@ -195,3 +197,13 @@ export function recommendedHabitCount(routine: 'structured' | 'mixed' | 'unstruc
   else if (dailyMinutes >= 90) n += 1;
   return n;
 }
+
+export const DEFAULT_ACCOUNTS: { name: string; kind: import('./types').AccountKind }[] = [
+  { name: 'Current account', kind: 'cash' },
+  { name: 'Savings', kind: 'savings' },
+  { name: 'Investments / ISA', kind: 'investment' },
+  { name: 'Pension', kind: 'pension' },
+  { name: 'Credit card', kind: 'debt' },
+];
+
+export const DEFAULT_BUDGETS = ['Housing', 'Bills & utilities', 'Groceries', 'Transport', 'Eating out', 'Shopping', 'Subscriptions', 'Other'];

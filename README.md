@@ -48,6 +48,7 @@ Install app**. It then runs full screen and works offline.
 | **Schedule** | Day (timeline), week and month views, time blocks, recurring events, timed tasks, deadlines, habit times, conflict detection, estimated vs actual time, focus timer, `.ics` export for Google/Apple Calendar. |
 | **Performance** | Weekly and monthly analytics, month-on-month comparison, habit consistency, goal progression, productivity, focus hours, time allocation, XP progression, achievements, weekly review. |
 | **Development** | Books, courses, qualifications, skills, projects, experiences; learning hours; daily journal (reflection, lessons, challenges, accomplishments, improvements); accomplishments timeline. |
+| **Finances** | Simple monthly check-in: income, total spending (or by category), account balances. Net worth (debts subtracted; blank balances are skipped, never counted as zero), savings rate vs. target, budgets with limits, income vs. spending, spending by category. Accounts can feed numeric goals (e.g. savings balance → "Build £20,000"), and a check-in ticks your finance-review habit. Due check-ins show on the dashboard. No bank connection. |
 | **Assistant** | AI architecture (see below). |
 | **Settings** | Theme, dashboard, categories, XP values and level pace, passcode lock, AI key, JSON/CSV/ICS export, restore, erase. |
 

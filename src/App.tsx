@@ -23,6 +23,7 @@ const WeeklyReview = lazy(() => import('@/routes/WeeklyReview'));
 const Development = lazy(() => import('@/routes/Development'));
 const Assistant = lazy(() => import('@/routes/Assistant'));
 const Settings = lazy(() => import('@/routes/Settings'));
+const Finance = lazy(() => import('@/routes/Finance'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -76,6 +77,7 @@ function Routed() {
             <Route path="/performance" element={<Performance />} />
             <Route path="/performance/review" element={<WeeklyReview />} />
             <Route path="/development" element={<Development />} />
+            <Route path="/finance" element={<Finance />} />
             <Route path="/assistant" element={<Assistant />} />
             <Route path="/settings" element={<Settings />} />
           </Route>

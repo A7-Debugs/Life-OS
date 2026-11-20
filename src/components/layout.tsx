@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BarChart3, CalendarDays, CheckSquare, ChevronLeft, LayoutDashboard, MoreHorizontal, Plus, Repeat, Settings, Sparkles, Sprout, Target, Timer } from 'lucide-react';
+import { BarChart3, CalendarDays, CheckSquare, ChevronLeft, LayoutDashboard, MoreHorizontal, Plus, Repeat, Settings, Sparkles, Sprout, Target, Timer, Wallet } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { db } from '@/lib/db';
 import { timerSeconds } from '@/lib/actions';
@@ -17,6 +17,7 @@ export const NAV = [
   { to: '/schedule', label: 'Schedule', icon: CalendarDays },
   { to: '/performance', label: 'Performance', icon: BarChart3 },
   { to: '/development', label: 'Development', icon: Sprout },
+  { to: '/finance', label: 'Finances', icon: Wallet },
   { to: '/settings', label: 'Settings', icon: Settings },
 ] as const;
 

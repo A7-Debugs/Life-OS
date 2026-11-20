@@ -1,6 +1,9 @@
 import type { LifeOsDB } from './db';
 import type {
+  Account,
   AchievementRecord,
+  BudgetCategory,
+  FinanceMonth,
   ActiveTimer,
   CalEvent,
   Category,
@@ -47,6 +50,9 @@ export interface Snapshot {
   journal: Map<DateStr, JournalEntry>;
   weeklyReviews: Map<DateStr, WeeklyReview>;
   achievements: Map<string, AchievementRecord>;
+  accounts: Account[];
+  budgets: BudgetCategory[];
+  financeMonths: FinanceMonth[];
 }
 
 export interface RawData {
@@ -67,12 +73,15 @@ export interface RawData {
   journal: JournalEntry[];
   weeklyReviews: WeeklyReview[];
   achievements: AchievementRecord[];
+  accounts?: Account[];
+  budgets?: BudgetCategory[];
+  financeMonths?: FinanceMonth[];
 }
 
 export async function loadSnapshot(db: LifeOsDB, now: Date = new Date()): Promise<Snapshot | null> {
   const [profile, settings] = await Promise.all([db.profile.get('me'), db.settings.get('settings')]);
   if (!profile || !settings) return null;
-  const [categories, goals, goalUpdates, milestones, habits, habitLogs, tasks, events, focusSessions, timer, learning, journal, weeklyReviews, achievements] = await Promise.all([
+  const [categories, goals, goalUpdates, milestones, habits, habitLogs, tasks, events, focusSessions, timer, learning, journal, weeklyReviews, achievements, accounts, budgets, financeMonths] = await Promise.all([
     db.categories.orderBy('order').toArray(),
     db.goals.orderBy('order').toArray(),
     db.goalUpdates.toArray(),
@@ -87,6 +96,9 @@ export async function loadSnapshot(db: LifeOsDB, now: Date = new Date()): Promis
     db.journal.toArray(),
     db.weeklyReviews.toArray(),
     db.achievements.toArray(),
+    db.accounts.orderBy('order').toArray(),
+    db.budgets.orderBy('order').toArray(),
+    db.financeMonths.toArray(),
   ]);
   return buildSnapshot({
     today: logicalDate(now, settings.dayStartHour),
@@ -106,6 +118,9 @@ export async function loadSnapshot(db: LifeOsDB, now: Date = new Date()): Promis
     journal,
     weeklyReviews,
     achievements,
+    accounts,
+    budgets,
+    financeMonths,
   });
 }
 
@@ -140,5 +155,8 @@ export function buildSnapshot(x: RawData): Snapshot {
     journal: new Map(x.journal.map((j) => [j.date, j])),
     weeklyReviews: new Map(x.weeklyReviews.map((r) => [r.id, r])),
     achievements: new Map(x.achievements.map((a) => [a.id, a])),
+    accounts: x.accounts ?? [],
+    budgets: x.budgets ?? [],
+    financeMonths: [...(x.financeMonths ?? [])].sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
