@@ -178,8 +178,12 @@ export function PageHeader({ title, subtitle, back, actions, children }: { title
   );
 }
 
-export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('mx-auto max-w-6xl px-4 md:px-8 pt-4 animate-fade-in', className)}>{children}</div>;
+export function Page({ children, className, style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {
+  return (
+    <div className={cn('mx-auto max-w-6xl px-4 md:px-8 pt-4 animate-fade-in', className)} style={style}>
+      {children}
+    </div>
+  );
 }
 
 export function Loading() {

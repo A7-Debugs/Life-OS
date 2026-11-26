@@ -55,6 +55,7 @@ export function defaultSettings(): Settings {
     dashboardOrder: DASHBOARD_CARDS.map((c) => c.id),
     reduceMotion: false,
     haptics: true,
+    allowZoom: false,
     showAdvanced: false,
     workdayStart: '09:00',
     workdayEnd: '17:30',

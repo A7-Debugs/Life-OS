@@ -78,6 +78,8 @@ export interface Settings {
   dashboardOrder: DashboardCard[];
   reduceMotion: boolean;
   haptics: boolean;
+  /** Accessibility: allow pinch-to-zoom (off by default for an app-like feel). */
+  allowZoom: boolean;
   /** Progressive disclosure: advanced sections are shown when this is true (or after the first week). */
   showAdvanced: boolean;
   workdayStart: TimeStr;

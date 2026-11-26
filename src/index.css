@@ -88,7 +88,17 @@
 @keyframes float-up { 0% { opacity: 0; transform: translate(-50%, 4px); } 15% { opacity: 1; transform: translate(-50%, -6px); } 100% { opacity: 0; transform: translate(-50%, -40px); } }
 @keyframes check { 0% { transform: scale(1); } 40% { transform: scale(1.15); } 100% { transform: scale(1); } }
 
-html, body { overscroll-behavior-y: none; }
+/* App-like behaviour on phones (especially iPhone): no rubber-band bounce, no sideways panning,
+   no double-tap zoom, and text never resized by the browser. */
+html, body { overscroll-behavior: none; overflow-x: clip; max-width: 100%; }
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* iOS Safari zooms the page when a field under 16px gets focus; 16px on touch screens prevents it.
+   Unlayered, so it wins over Tailwind's size utilities. */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px; }
+}
+nav, button, [role="tab"], [role="radio"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html[data-zoom="on"] { touch-action: auto; }
 html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; }
 body {
   margin: 0;

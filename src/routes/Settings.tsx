@@ -75,6 +75,9 @@ function Appearance() {
       <Row label="Reduce motion">
         <Switch checked={s.settings.reduceMotion} onCheckedChange={(v) => A.updateSettings({ reduceMotion: v })} ariaLabel="Reduce motion" />
       </Row>
+      <Row label="Allow pinch to zoom" hint="Off keeps the app fixed like a native app; turn on if you need larger text">
+        <Switch checked={!!s.settings.allowZoom} onCheckedChange={(v) => A.updateSettings({ allowZoom: v })} ariaLabel="Allow pinch to zoom" />
+      </Row>
       <Row label="Vibration feedback" hint="Android">
         <Switch checked={s.settings.haptics} onCheckedChange={(v) => A.updateSettings({ haptics: v })} ariaLabel="Vibration" />
       </Row>

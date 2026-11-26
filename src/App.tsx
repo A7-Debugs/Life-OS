@@ -57,7 +57,9 @@ function Routed() {
     const el = document.documentElement;
     el.classList.toggle('reduce-motion', !!settings?.reduceMotion);
     el.dataset.haptics = settings?.haptics === false ? 'off' : 'on';
-  }, [settings?.reduceMotion, settings?.haptics]);
+    el.dataset.zoom = settings?.allowZoom ? 'on' : 'off';
+    document.querySelector('meta[name="viewport"]')?.setAttribute('content', `width=device-width, initial-scale=1.0, ${settings?.allowZoom ? '' : 'maximum-scale=1.0, user-scalable=no, '}viewport-fit=cover`);
+  }, [settings?.reduceMotion, settings?.haptics, settings?.allowZoom]);
   if (profile === undefined || settings === undefined) return <Loading />;
   if (lock.locked) return <LockScreen onUnlock={lock.unlock} />;
   if (!profile?.onboarded) return <Onboarding />;

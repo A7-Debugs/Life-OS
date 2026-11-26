@@ -43,7 +43,7 @@ export default function Dashboard() {
   };
   const dateLabel = new Date(`${s.today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <Page className="pt-6 md:pt-8">
+    <Page className="md:pt-8!" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1.5rem)' }}>
       <div className="mb-5 pr-24 md:pr-0">
         <p className="text-[13px] text-fg-3">{dateLabel}</p>
         <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-fg mt-0.5">

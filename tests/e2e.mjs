@@ -45,7 +45,9 @@ await new Promise((res, rej) => {
 
 const browser = await chromium.launch();
 const errors = [];
-const ctx = await browser.newContext({ ...devices['Galaxy S9+'], colorScheme: 'dark' });
+const DEVICE = process.env.DEVICE || 'Galaxy S9+';
+const ctx = await browser.newContext({ ...devices[DEVICE], colorScheme: 'dark' });
+console.log(`Device: ${DEVICE}`);
 page = await ctx.newPage();
 page.setDefaultTimeout(6000);
 ctx.setDefaultTimeout(6000);
@@ -296,6 +298,22 @@ await step('settings: theme switch to light, passcode lock works', async () => {
   await p2.getByText(/Good (morning|afternoon|evening), Sam/).waitFor();
   await p2.close();
   await page.getByRole('button', { name: 'Turn off' }).click();
+});
+
+await step('phone behaviour: no zoom on focus, no sideways panning', async () => {
+  await go('/tasks');
+  const fs = await page.getByLabel('Quick add task').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  assert(fs >= 16, `input font-size ${fs}px would make iOS zoom`);
+  const meta = await page.evaluate(() => document.querySelector('meta[name=viewport]').getAttribute('content'));
+  assert(meta.includes('user-scalable=no') && meta.includes('maximum-scale=1.0'), `viewport: ${meta}`);
+  for (const route of ['/', '/goals', '/habits', '/schedule', '/performance', '/development', '/finance', '/settings']) {
+    await go(route);
+    await page.mouse.wheel(400, 0);
+    await page.waitForTimeout(100);
+    const x = await page.evaluate(() => window.scrollX);
+    assert(x === 0, `${route}: page moved sideways by ${x}px`);
+    await noOverflow(route);
+  }
 });
 
 await step('data persists after reload', async () => {

@@ -199,7 +199,7 @@ function DayView({ date, onOpen, onNew, onTask }: { date: DateStr; onOpen: (i: A
                   <input
                     type="time"
                     aria-label={`Schedule ${t.title}`}
-                    className="h-7 w-[88px] rounded-md border border-line bg-surface px-1 text-xs"
+                    className="h-8 w-[104px] rounded-md border border-line bg-surface px-1 text-xs"
                     onChange={(e) => e.target.value && A.planTaskFor(t.id, date, e.target.value).then(() => toast(`Scheduled at ${e.target.value}`))}
                   />
                 </li>
